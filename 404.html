@@ -3,11 +3,28 @@
 <head>
 <meta charset="utf-8">
 <title>Hivner Meals</title>
+<meta name="description" content="Hivner Meals - the Hivner family cookbook. Shared recipes, a shopping list, and cook-with-what-you-have search, synced across the family.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Hivner Meals">
+<meta property="og:title" content="Hivner Meals - the family recipe book">
+<meta property="og:description" content="The Hivner family cookbook: shared recipes, a shopping list, and cook-with-what-you-have search, synced across the family.">
+<meta property="og:image" content="https://hivner-meals.chivner.com/3-home-meals-og.png?v=27">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Hivner Meals - the family recipe book">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Hivner Meals - the family recipe book">
+<meta name="twitter:description" content="The Hivner family cookbook: shared recipes, a shopping list, and cook-with-what-you-have search, synced across the family.">
+<meta name="twitter:image" content="https://hivner-meals.chivner.com/3-home-meals-og.png?v=27">
 <script>
 // GitHub Pages serves this file for any unknown path. Turn clean URLs like
 // /recipe/crispy-roasted-chickpeas into the hash route the app understands,
 // preserving the query string (family links carry ?h=) and nothing else.
 // BASE covers the legacy github.io/home-meals path; the custom domain has none.
+// Known recipes get their own static page (recipe/<slug>/index.html, built by
+// scripts/build-recipe-pages.py) with per-recipe preview metadata; this file
+// is the fallback for anything else, including recipes added since the last
+// build, so their links still unfurl with the cookbook card.
 (function(){
   var base=location.pathname.toLowerCase().indexOf('/home-meals')===0?'/home-meals':'';
   var p=location.pathname.slice(base.length).replace(/\/+$/,'');

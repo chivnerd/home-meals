@@ -25,7 +25,7 @@
 <meta name="twitter:title" content="Hivner Meals - the family recipe book">
 <meta name="twitter:description" content="The Hivner family cookbook: shared recipes, a shopping list, and cook-with-what-you-have search, synced across the family.">
 <meta name="twitter:image" content="https://hivner-meals.chivner.com/3-home-meals-og.png?v=27">
-<!-- v4.16 - calls to action (Shopping list, Copy recipe, Copy link) sit directly below the macros, above the ingredients: public recipe pages move them up from the bottom card, and the family view row leads with the same three in the same order and wording (Send as text and Edit follow) | v4.15 - public recipe pages get a quantity stepper (device-only, master recipe unchanged; macros/steps flagged as base 1x while scaled); shopping list picks come from ingredients with a per-ingredient check that syncs for signed-in family like the shared list and stays device-local for visitors, step-text adds removed; copy the whole shopping list as text | v4.14 - link previews: Open Graph and Twitter card metadata with a 1200x630 preview image on the custom domain, no functional change | v4.13 - cook with what you have: search the book from the home view by ingredient, recipe name, or meal tag; nudge chips show the ways to search; ingredient hits rank by what you typed and show what each recipe still needs, pantry staples do not count as missing | v4.12 - retired family links get a clear "link was retired" state and a paste-to-connect box on the home view, so the base URL and the old key no longer strand a phone in local-only mode | v4.11 - flexible recipe scaling: - / + stepper in quarter steps (0.25x to 4x), fraction glyphs to the eighth, sub-1 quantities stay singular | v4.10 - edge fades on the filter chip swiper | v4.9 - declutter home header: tagline hidden, filters single swipeable row, slimmer add button | v4.8 - Sunday Cookbook reskin: Fraunces/Newsreader type, editorial hairlines, oxblood/olive palette; CSS + fonts only, zero functional change | v4.7 - seed-on-error guard: only seed the blob on a confirmed empty 200 (transient Supabase errors no longer clobber the book); background sync renders defer while a field has typed input; household slug rotated | v4.6 - fix sync clobbering: pushes only send locally-changed keys, pulls never wipe unsent local changes -->
+<!-- v4.17 - cross-recipe references (an ingredient, step or note naming another recipe in the book, like the Paleo hoisin in the hoisin garlic noodles) render as links to that recipe, family and public views; recipe paths get real per-recipe pages with og:title/og:description/og:image and a meta description so shared links unfurl | v4.16 - calls to action (Shopping list, Copy recipe, Copy link) sit directly below the macros, above the ingredients: public recipe pages move them up from the bottom card, and the family view row leads with the same three in the same order and wording (Send as text and Edit follow) | v4.15 - public recipe pages get a quantity stepper (device-only, master recipe unchanged; macros/steps flagged as base 1x while scaled); shopping list picks come from ingredients with a per-ingredient check that syncs for signed-in family like the shared list and stays device-local for visitors, step-text adds removed; copy the whole shopping list as text | v4.14 - link previews: Open Graph and Twitter card metadata with a 1200x630 preview image on the custom domain, no functional change | v4.13 - cook with what you have: search the book from the home view by ingredient, recipe name, or meal tag; nudge chips show the ways to search; ingredient hits rank by what you typed and show what each recipe still needs, pantry staples do not count as missing | v4.12 - retired family links get a clear "link was retired" state and a paste-to-connect box on the home view, so the base URL and the old key no longer strand a phone in local-only mode | v4.11 - flexible recipe scaling: - / + stepper in quarter steps (0.25x to 4x), fraction glyphs to the eighth, sub-1 quantities stay singular | v4.10 - edge fades on the filter chip swiper | v4.9 - declutter home header: tagline hidden, filters single swipeable row, slimmer add button | v4.8 - Sunday Cookbook reskin: Fraunces/Newsreader type, editorial hairlines, oxblood/olive palette; CSS + fonts only, zero functional change | v4.7 - seed-on-error guard: only seed the blob on a confirmed empty 200 (transient Supabase errors no longer clobber the book); background sync renders defer while a field has typed input; household slug rotated | v4.6 - fix sync clobbering: pushes only send locally-changed keys, pulls never wipe unsent local changes -->
 <style>
   *{box-sizing:border-box}
   body{font-family:"Newsreader",Georgia,"Times New Roman",serif;background:#F7F2E9;color:#221C14;line-height:1.5;margin:0;padding:0 0 48px;-webkit-font-smoothing:antialiased}
@@ -61,6 +61,7 @@
   ul,ol{margin:0;padding-left:20px}
   li{margin:6px 0}
   .opt{color:#6E6558;font-size:13px;font-style:italic}
+  a.reciperef{color:#8A3524;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px}
   .note{background:#EBEDE3;color:#46523A;border-radius:3px;padding:10px 12px;font-size:14.5px;margin-top:16px}
   .note textarea{width:100%;border:none;background:transparent;color:inherit;font:inherit;resize:vertical;min-height:44px}
   .btn{display:inline-block;border-radius:3px;padding:11px 15px;font-family:"Newsreader",Georgia,serif;font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;border:1.5px solid #221C14;background:none;color:#221C14;text-decoration:none;margin:8px 8px 0 0;cursor:pointer}
@@ -722,6 +723,45 @@ var editMode=null; // recipe id currently in edit mode (not persisted)
 // ===== Helpers =====
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 function escAttr(s){return esc(s).replace(/'/g,'&#39;');}
+// Cross-recipe references: a mention of another recipe in the book (ingredient,
+// step or note) becomes a link to it. Matches the full name, the name without
+// its parenthetical, and the name minus trailing generic words (sauce,
+// dressing...) down to two words, so "Paleo hoisin" finds Paleo Hoisin Sauce.
+// Runs on already-escaped text, longest phrases first, one pass, no overlaps.
+var REF_GENERIC=['sauce','dressing','marinade','seasoning','mix','blend','rub','glaze','gravy','syrup','butter','crust','dough','pesto','aioli','topping','filling'];
+function refNamesFor(name){
+  var full=String(name||'').trim();
+  var base=full.replace(/\s*\([^)]*\)/g,' ').replace(/\s+/g,' ').trim();
+  var names=[];
+  if(full)names.push(full);
+  if(base&&base!==full)names.push(base);
+  var words=base.split(' ');
+  while(words.length>2&&REF_GENERIC.indexOf(words[words.length-1].toLowerCase().replace(/[^a-z]/g,''))>=0){
+    words.pop();
+    names.push(words.join(' '));
+  }
+  return names.filter(function(n){return n.length>=5;});
+}
+function regexEsc(s){return s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}
+function linkRecipeRefs(escaped,selfId){
+  if(!escaped||!recipesState||!recipesState.length)return escaped;
+  var ids={},pats=[];
+  recipesState.forEach(function(r){
+    if(!r||r.id===selfId||!r.name)return;
+    refNamesFor(r.name).forEach(function(n){
+      var key=esc(n).toLowerCase();
+      if(ids[key])return;
+      ids[key]=r.id;
+      pats.push(esc(n));
+    });
+  });
+  if(!pats.length)return escaped;
+  pats.sort(function(a,b){return b.length-a.length;});
+  var re=new RegExp('(^|[^A-Za-z0-9])('+pats.map(regexEsc).join('|')+')(?![A-Za-z0-9])','gi');
+  return escaped.replace(re,function(m,pre,phrase){
+    return pre+'<a class="reciperef" href="#/recipe/'+ids[phrase.toLowerCase()]+'">'+phrase+'</a>';
+  });
+}
 function getRecipe(id){for(var i=0;i<recipesState.length;i++)if(recipesState[i].id===id)return recipesState[i];return null;}
 function worksFor(r,p){for(var i=0;i<p.needs.length;i++)if(r.tags.indexOf(p.needs[i])<0)return false;return true;}
 function householdRow(r){
@@ -1423,7 +1463,7 @@ function viewRecipe(id){
     if(editing){
       h+='<li><input class="ingedit" value="'+escAttr(dispIng(r,idx))+'" onchange="saveIngEdit(\''+r.id+'\','+idx+',this.value)"></li>';
     }else{
-      h+='<li class="ingrow"><label class="ingcheck"><input type="checkbox" aria-label="Add to shopping list" '+((inList||isPicked(r.id,idx))?'checked ':'')+(inList?'disabled title="On the list with the whole recipe" ':'')+'onchange="toggleIngPick(\''+r.id+'\','+idx+')"><span>'+esc(dispIng(r,idx))+(ing.optional?' <span class="opt">(optional)</span>':'')+(edited?' <span class="edited">(edited)</span>':'')+'</span></label></li>';
+      h+='<li class="ingrow"><label class="ingcheck"><input type="checkbox" aria-label="Add to shopping list" '+((inList||isPicked(r.id,idx))?'checked ':'')+(inList?'disabled title="On the list with the whole recipe" ':'')+'onchange="toggleIngPick(\''+r.id+'\','+idx+')"><span>'+linkRecipeRefs(esc(dispIng(r,idx)),r.id)+(ing.optional?' <span class="opt">(optional)</span>':'')+(edited?' <span class="edited">(edited)</span>':'')+'</span></label></li>';
     }
   });
   h+='</ul>';
@@ -1435,7 +1475,7 @@ function viewRecipe(id){
       return '<div class="cookitem'+(done?' done':'')+'" onclick="toggleStep(\''+r.id+'\','+idx+')">'+
         '<input type="checkbox" '+(done?'checked':'')+' tabindex="-1">'+
         '<span class="stepnum">'+(idx+1)+'</span>'+
-        '<span class="steptext">'+esc(st)+'</span></div>';
+        '<span class="steptext">'+linkRecipeRefs(esc(st),r.id)+'</span></div>';
     }).join('')+
     '</div>'+
     '<div style="margin-top:12px"><button class="btn" onclick="resetSteps(\''+r.id+'\')">Reset all steps</button></div>';
@@ -1446,7 +1486,7 @@ function viewRecipe(id){
       '<div style="margin-top:4px"><button class="btn primary" onclick="saveTags(\''+r.id+'\')">Save tags for everyone</button></div>'+
       '<div class="note"><textarea onchange="saveNoteEdit(\''+r.id+'\',this.value)">'+esc(note||'')+'</textarea></div>';
   }else if(note){
-    h+='<div class="note">'+esc(note)+'</div>';
+    h+='<div class="note">'+linkRecipeRefs(esc(note),r.id)+'</div>';
   }
 
   // Ratings
@@ -1895,7 +1935,7 @@ function viewSharedData(p,cookId){
       var q=Math.round(parsed.qty*vscale*100)/100;
       disp=formatQty(q)+(parsed.unit?' '+pluralUnit(parsed.unit,q):'')+' '+parsed.name;
     }
-    var inner=esc(disp)+(opt?' <span class="opt">(optional)</span>':'');
+    var inner=linkRecipeRefs(esc(disp),cookId)+(opt?' <span class="opt">(optional)</span>':'');
     if(cookId){
       return '<li class="ingrow"><label class="ingcheck"><input type="checkbox" aria-label="Add to shopping list" '+((pubInList||isPicked(cookId,idx))?'checked ':'')+(pubInList?'disabled title="On the list with the whole recipe" ':'')+'data-recipe="'+escAttr(cookId)+'" data-idx="'+idx+'" onchange="toggleIngPick(this.dataset.recipe,+this.dataset.idx)"><span>'+inner+'</span></label></li>';
     }
@@ -1909,13 +1949,13 @@ function viewSharedData(p,cookId){
         var done=isStepDone(cookId,idx);
         return '<label class="cookitem'+(done?' done':'')+'">'+
           '<input type="checkbox" aria-label="Step '+(idx+1)+'" data-recipe="'+escAttr(cookId)+'" onchange="toggleStep(this.dataset.recipe,'+idx+')" '+(done?'checked':'')+'>'+
-          '<span class="stepnum">'+(idx+1)+'</span><span class="steptext">'+esc(t)+'</span></label>';
+          '<span class="stepnum">'+(idx+1)+'</span><span class="steptext">'+linkRecipeRefs(esc(t),cookId)+'</span></label>';
       }).join('')+'</div><div style="margin-top:12px"><button class="btn" data-recipe="'+escAttr(cookId)+'" onclick="resetSteps(this.dataset.recipe)">Reset all steps</button></div>';
     }else{
-      h+=(x*vscale!==1?'<p class="meta">Steps use the base amounts (1x) - adjust as you cook.</p>':'')+'<ol>'+steps.map(function(t){return '<li>'+esc(t)+'</li>';}).join('')+'</ol>';
+      h+=(x*vscale!==1?'<p class="meta">Steps use the base amounts (1x) - adjust as you cook.</p>':'')+'<ol>'+steps.map(function(t){return '<li>'+linkRecipeRefs(esc(t),cookId)+'</li>';}).join('')+'</ol>';
     }
   }
-  if(note)h+='<h3>Note</h3><p>'+esc(note)+'</p>';
+  if(note)h+='<h3>Note</h3><p>'+linkRecipeRefs(esc(note),cookId)+'</p>';
   h+='<div class="sharedfoot">Shared from Hivner Meals - a read-only copy</div></div>';
   return h;
 }
