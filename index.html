@@ -25,7 +25,7 @@
 <meta name="twitter:title" content="Hivner Meals - the family recipe book">
 <meta name="twitter:description" content="The Hivner family cookbook: shared recipes, a shopping list, and cook-with-what-you-have search, synced across the family.">
 <meta name="twitter:image" content="https://hivner-meals.chivner.com/3-home-meals-og.png?v=27">
-<!-- v4.17 - cross-recipe references (an ingredient, step or note naming another recipe in the book, like the Paleo hoisin in the hoisin garlic noodles) render as links to that recipe, family and public views; recipe paths get real per-recipe pages with og:title/og:description/og:image and a meta description so shared links unfurl | v4.16 - calls to action (Shopping list, Copy recipe, Copy link) sit directly below the macros, above the ingredients: public recipe pages move them up from the bottom card, and the family view row leads with the same three in the same order and wording (Send as text and Edit follow) | v4.15 - public recipe pages get a quantity stepper (device-only, master recipe unchanged; macros/steps flagged as base 1x while scaled); shopping list picks come from ingredients with a per-ingredient check that syncs for signed-in family like the shared list and stays device-local for visitors, step-text adds removed; copy the whole shopping list as text | v4.14 - link previews: Open Graph and Twitter card metadata with a 1200x630 preview image on the custom domain, no functional change | v4.13 - cook with what you have: search the book from the home view by ingredient, recipe name, or meal tag; nudge chips show the ways to search; ingredient hits rank by what you typed and show what each recipe still needs, pantry staples do not count as missing | v4.12 - retired family links get a clear "link was retired" state and a paste-to-connect box on the home view, so the base URL and the old key no longer strand a phone in local-only mode | v4.11 - flexible recipe scaling: - / + stepper in quarter steps (0.25x to 4x), fraction glyphs to the eighth, sub-1 quantities stay singular | v4.10 - edge fades on the filter chip swiper | v4.9 - declutter home header: tagline hidden, filters single swipeable row, slimmer add button | v4.8 - Sunday Cookbook reskin: Fraunces/Newsreader type, editorial hairlines, oxblood/olive palette; CSS + fonts only, zero functional change | v4.7 - seed-on-error guard: only seed the blob on a confirmed empty 200 (transient Supabase errors no longer clobber the book); background sync renders defer while a field has typed input; household slug rotated | v4.6 - fix sync clobbering: pushes only send locally-changed keys, pulls never wipe unsent local changes -->
+<!-- v4.18 - recipe pages get a sticky section nav with anchor links (ingredients, steps, reviews & notes, related recipes): a left rail on wide screens, a swipeable chip bar on phones; plus a swipeable related-recipes rail below the recipe, matched on shared meal tags and ingredients, computed on-device, no library | v4.17 - cross-recipe references (an ingredient, step or note naming another recipe in the book, like the Paleo hoisin in the hoisin garlic noodles) render as links to that recipe, family and public views; recipe paths get real per-recipe pages with og:title/og:description/og:image and a meta description so shared links unfurl | v4.16 - calls to action (Shopping list, Copy recipe, Copy link) sit directly below the macros, above the ingredients: public recipe pages move them up from the bottom card, and the family view row leads with the same three in the same order and wording (Send as text and Edit follow) | v4.15 - public recipe pages get a quantity stepper (device-only, master recipe unchanged; macros/steps flagged as base 1x while scaled); shopping list picks come from ingredients with a per-ingredient check that syncs for signed-in family like the shared list and stays device-local for visitors, step-text adds removed; copy the whole shopping list as text | v4.14 - link previews: Open Graph and Twitter card metadata with a 1200x630 preview image on the custom domain, no functional change | v4.13 - cook with what you have: search the book from the home view by ingredient, recipe name, or meal tag; nudge chips show the ways to search; ingredient hits rank by what you typed and show what each recipe still needs, pantry staples do not count as missing | v4.12 - retired family links get a clear "link was retired" state and a paste-to-connect box on the home view, so the base URL and the old key no longer strand a phone in local-only mode | v4.11 - flexible recipe scaling: - / + stepper in quarter steps (0.25x to 4x), fraction glyphs to the eighth, sub-1 quantities stay singular | v4.10 - edge fades on the filter chip swiper | v4.9 - declutter home header: tagline hidden, filters single swipeable row, slimmer add button | v4.8 - Sunday Cookbook reskin: Fraunces/Newsreader type, editorial hairlines, oxblood/olive palette; CSS + fonts only, zero functional change | v4.7 - seed-on-error guard: only seed the blob on a confirmed empty 200 (transient Supabase errors no longer clobber the book); background sync renders defer while a field has typed input; household slug rotated | v4.6 - fix sync clobbering: pushes only send locally-changed keys, pulls never wipe unsent local changes -->
 <style>
   *{box-sizing:border-box}
   body{font-family:"Newsreader",Georgia,"Times New Roman",serif;background:#F7F2E9;color:#221C14;line-height:1.5;margin:0;padding:0 0 48px;-webkit-font-smoothing:antialiased}
@@ -172,6 +172,19 @@
   .btn.primary{background:#8A3524;color:#F7F2E9;border-color:#8A3524}
   .plancheck{display:flex;align-items:center;gap:8px;font-size:14px;color:#6E6558;margin-top:10px}
   .plancheck input{width:20px;height:20px}
+  .secnav{position:sticky;top:55px;z-index:9;display:flex;gap:16px;flex-wrap:nowrap;overflow-x:auto;margin:10px -22px 0;padding:8px 22px;background:#F7F2E9;border-bottom:1px solid #DCD3C2;-webkit-overflow-scrolling:touch;-webkit-mask-image:linear-gradient(to right,transparent,#000 22px,#000 calc(100% - 34px),transparent);mask-image:linear-gradient(to right,transparent,#000 22px,#000 calc(100% - 34px),transparent)}
+  .secnav::-webkit-scrollbar{display:none}
+  .secnav a{text-decoration:none;cursor:pointer}
+  h3[id]{scroll-margin-top:110px}
+  .relrail{display:flex;gap:14px;flex-wrap:nowrap;overflow-x:auto;margin:6px -22px 0;padding:2px 22px 12px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;-webkit-mask-image:linear-gradient(to right,transparent,#000 22px,#000 calc(100% - 34px),transparent);mask-image:linear-gradient(to right,transparent,#000 22px,#000 calc(100% - 34px),transparent)}
+  .relrail::-webkit-scrollbar{display:none}
+  .relcard{flex:0 0 190px;scroll-snap-align:start;border:1px solid #DCD3C2;background:#FCF9F3;padding:12px 14px}
+  .relcard .relname{font-family:"Fraunces",Georgia,serif;font-size:17px;font-weight:600;letter-spacing:-.01em;line-height:1.2;margin-bottom:3px}
+  .relwhy{margin-top:8px;font-size:10.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#8A3524}
+  @media (min-width:1120px){
+    .secnav{position:fixed;left:calc(50% - 490px);top:110px;width:150px;flex-direction:column;gap:10px;overflow:visible;margin:0;padding:0;background:none;border-bottom:none;-webkit-mask-image:none;mask-image:none}
+    h3[id]{scroll-margin-top:70px}
+  }
 </style>
 
 </head>
@@ -1333,6 +1346,80 @@ function cookInput(el){cookQuery=el.value;renderCookResults();}
 function setCookQuery(v){cookQuery=v;var el=document.getElementById('cook-q');if(el){el.value=v;el.focus();}renderCookResults();}
 function clearCook(){cookQuery='';var el=document.getElementById('cook-q');if(el)el.value='';renderCookResults();}
 
+// ===== Section nav + related recipes =====
+function secNavHTML(items){
+  return '<nav class="secnav" aria-label="Recipe sections">'+items.map(function(it){return '<a class="tagchip" data-sec="'+it[0]+'" href="javascript:goSec(\''+it[0]+'\')">'+esc(it[1])+'</a>';}).join('')+'</nav>';
+}
+function goSec(id){
+  var el=document.getElementById(id);if(!el)return;
+  el.scrollIntoView({behavior:'smooth',block:'start'});
+}
+var secSpy=[];
+function setupSecNav(){
+  secSpy=[];
+  var nav=document.querySelector('.secnav');if(!nav)return;
+  var links=nav.querySelectorAll('a[data-sec]');
+  for(var i=0;i<links.length;i++){
+    var el=document.getElementById(links[i].getAttribute('data-sec'));
+    if(el)secSpy.push({a:links[i],el:el});
+  }
+  secSpyTick();
+}
+function secSpyTick(){
+  secSpy=secSpy.filter(function(s){return s.el.isConnected;});
+  if(!secSpy.length)return;
+  var y=(window.scrollY||window.pageYOffset||0)+130,cur=null;
+  secSpy.forEach(function(s){var top=s.el.getBoundingClientRect().top+(window.scrollY||window.pageYOffset||0);if(top<=y)cur=s;});
+  secSpy.forEach(function(s){s.a.classList.toggle('on',s===cur);});
+}
+window.addEventListener('scroll',secSpyTick,{passive:true});
+function relatedRecipes(r,n){
+  if(!r)return [];
+  n=n||8;
+  var myTags=r.tags||[];
+  var myMeal=myTags.filter(function(t){return DIET_TAGS.indexOf(t)<0;});
+  var myDiet=myTags.filter(function(t){return DIET_TAGS.indexOf(t)>=0;});
+  var myIngs={};
+  (r.ingredients||[]).forEach(function(ing){
+    var nm=normName(typeof ing==='string'?ing:(ing.text||''));
+    if(nm)myIngs[nm]=1;
+  });
+  var scored=[];
+  recipesState.forEach(function(o){
+    if(!o||o.id===r.id)return;
+    var oTags=o.tags||[];
+    var sharedMeal=oTags.filter(function(t){return DIET_TAGS.indexOf(t)<0&&myMeal.indexOf(t)>=0;});
+    var sharedDiet=oTags.filter(function(t){return DIET_TAGS.indexOf(t)>=0&&myDiet.indexOf(t)>=0;});
+    var sharedIng=0;
+    (o.ingredients||[]).forEach(function(ing){
+      var nm=normName(typeof ing==='string'?ing:(ing.text||''));
+      if(nm&&myIngs[nm])sharedIng++;
+    });
+    var score=sharedMeal.length*2+sharedDiet.length*0.5+Math.min(sharedIng,5);
+    if(score>=2){
+      var why=sharedMeal.length?sharedMeal.slice(0,2).join(', '):(sharedIng?('shares '+sharedIng+' ingredient'+(sharedIng===1?'':'s')):'');
+      scored.push({r:o,score:score,why:why});
+    }
+  });
+  scored.sort(function(a,b){return b.score-a.score||String(a.r.name).localeCompare(String(b.r.name));});
+  return scored.slice(0,n);
+}
+function relatedRailHTML(r){
+  var rel=relatedRecipes(r);
+  if(!rel.length)return '';
+  var h='<h3 id="sec-related">Related recipes</h3><div class="relrail">';
+  rel.forEach(function(x){
+    var o=x.r;
+    h+='<a class="cardlink relcard" href="#/recipe/'+escAttr(o.id)+'">'+
+      '<div class="relname">'+esc(o.name)+'</div>'+
+      '<div class="meta">'+[o.serves?('Serves '+esc(o.serves)):'',esc(o.time||'')].filter(Boolean).join(' &middot; ')+'</div>'+
+      (x.why?'<div class="relwhy">'+esc(x.why)+'</div>':'')+
+    '</a>';
+  });
+  h+='</div>';
+  return h;
+}
+
 // ===== Views =====
 function viewList(){
   if(isPublicBook())recipesState=PUBLIC_RECIPES;
@@ -1429,7 +1516,10 @@ function viewRecipe(id){
   var editing=editMode===r.id;
   var note=a.note!=null&&a.note!==''?a.note:r.note;
 
-  var h='<a class="back" href="#/">&larr; All recipes</a><div class="card">'+
+  var relHTML=relatedRailHTML(r);
+  var navItems=[['sec-ing','Ingredients'],['sec-steps','Steps'],['sec-notes','Reviews & notes']];
+  if(relHTML)navItems.push(['sec-related','Related recipes']);
+  var h='<a class="back" href="#/">&larr; All recipes</a>'+secNavHTML(navItems)+'<div class="card">'+
     '<h2>'+esc(r.name)+'</h2>'+
     '<div class="meta">'+[r.serves?('Serves '+esc(r.serves)):'',esc(r.time||'')].filter(Boolean).join(' &middot; ')+'</div>'+
     '<div>'+tagRow(r)+'</div>'+
@@ -1445,7 +1535,7 @@ function viewRecipe(id){
     '</div>';
 
   // Ingredients header + scaler
-  h+='<h3>Ingredients <span class="scaler">'+
+  h+='<h3 id="sec-ing">Ingredients <span class="scaler">'+
     '<button class="step" aria-label="Scale down" onclick="stepScale(\''+r.id+'\',-1)">&minus;</button>'+
     '<button class="cur'+(scale!==1?' on':'')+'" aria-label="Back to 1x" onclick="resetScale(\''+r.id+'\')">'+formatScale(scale)+'x</button>'+
     '<button class="step" aria-label="Scale up" onclick="stepScale(\''+r.id+'\',1)">+</button>'+
@@ -1469,7 +1559,7 @@ function viewRecipe(id){
   h+='</ul>';
 
   // Steps (cooking mode)
-  h+='<h3>Steps</h3>'+(scale!==1?'<p class="meta">Steps use the base amounts (1x) - adjust as you cook.</p>':'')+'<div class="cooklist">'+
+  h+='<h3 id="sec-steps">Steps</h3>'+(scale!==1?'<p class="meta">Steps use the base amounts (1x) - adjust as you cook.</p>':'')+'<div class="cooklist">'+
     r.steps.map(function(st,idx){
       var done=isStepDone(r.id,idx);
       return '<div class="cookitem'+(done?' done':'')+'" onclick="toggleStep(\''+r.id+'\','+idx+')">'+
@@ -1492,7 +1582,7 @@ function viewRecipe(id){
   // Ratings
   var rt=ratingsState[r.id]||{};
   var avg=getAvg(r.id);
-  h+='<h3>Family verdicts</h3>';
+  h+='<h3 id="sec-notes">Family verdicts</h3>';
   HOUSEHOLD.forEach(function(p){
     var cur=rt[p.name]||0;
     h+='<div class="rateperson"><span class="pname">'+esc(p.name)+'</span><span class="stars">'+
@@ -1510,6 +1600,7 @@ function viewRecipe(id){
   });
   h+='<div class="commentform"><input id="cm-name" placeholder="Name (optional)" maxlength="30"><input id="cm-text" placeholder="Add a note - the kids loved it, used 5 tbsp tamari..." maxlength="500"><details class="reviewhelp"><summary>What could be better? (optional)</summary><label for="cm-issue">Suggest a change for next time</label><select id="cm-issue">'+reviewIssueOptions()+'</select><p class="reviewhint">Practical starting points, not AI-generated advice. No recipe is changed.</p></details><button class="btn" onclick="addComment(\''+r.id+'\')">Add note</button></div>';
 
+  h+=relHTML;
   h+='<div style="margin-top:22px;padding-top:14px;border-top:1px solid #f0e7db;text-align:center"><button class="btn" style="color:#b03a2e;border-color:#e5b8b2" onclick="deleteRecipe(\''+r.id+'\')">Delete this recipe</button></div>';
 
   h+='</div>';
@@ -1903,7 +1994,15 @@ function viewSharedData(p,cookId){
     return '<div class="card"><h2>Recipe link is incomplete</h2><p class="meta">It may have been cut off when it was sent. Ask for a fresh link.</p></div>';
   }
   var x=Number(p.x)||1,src=str(p.src),note=str(p.no),m=Array.isArray(p.m)?p.m:null;
-  var h='<div class="card"><h2>'+esc(p.n)+'</h2>'+
+  var pubRecipe=cookId?getRecipe(cookId):null;
+  var relHTML=pubRecipe?relatedRailHTML(pubRecipe):'';
+  var navItems=[];
+  if(cookId){
+    navItems.push(['sec-ing','Ingredients']);
+    if(list(p.st).length)navItems.push(['sec-steps','Steps']);
+    if(relHTML)navItems.push(['sec-related','Related recipes']);
+  }
+  var h=(navItems.length?secNavHTML(navItems):'')+'<div class="card"><h2>'+esc(p.n)+'</h2>'+
     '<div class="meta">'+[str(p.s)?('Serves '+esc(str(p.s))):'',esc(str(p.t))].filter(Boolean).join(' &middot; ')+(x!==1?' &middot; scaled '+esc(formatScale(x))+'x':'')+'</div>'+
     '<div>'+tagRow({tags:list(p.g)})+'</div>'+
     (/^https?:\/\//i.test(src)?'<div class="meta" style="margin-top:6px"><a href="'+escAttr(src)+'" target="_blank" rel="noopener noreferrer" style="color:#8A3524">Original recipe</a></div>':'')+
@@ -1918,7 +2017,7 @@ function viewSharedData(p,cookId){
       '<button class="btn" data-recipe="'+escAttr(cookId)+'" onclick="shareRecipeLink(this.dataset.recipe)">Copy link</button>'+
     '</div><p class="helper2" style="margin-top:8px">Step check-offs and your shopping list stay on this device - nobody else sees them.</p>';
   }
-  h+='<h3>Ingredients <span class="scaler">'+
+  h+='<h3 id="sec-ing">Ingredients <span class="scaler">'+
     '<button class="step" aria-label="Scale down" data-scale-key="'+escAttr(scaleKey)+'" onclick="stepScale(this.dataset.scaleKey,-1)">&minus;</button>'+
     '<button class="cur'+(vscale!==1?' on':'')+'" aria-label="Back to 1x" data-scale-key="'+escAttr(scaleKey)+'" onclick="resetScale(this.dataset.scaleKey)">'+formatScale(vscale)+'x</button>'+
     '<button class="step" aria-label="Scale up" data-scale-key="'+escAttr(scaleKey)+'" onclick="stepScale(this.dataset.scaleKey,1)">+</button>'+
@@ -1943,7 +2042,7 @@ function viewSharedData(p,cookId){
   }).join('')+'</ul>';
   var steps=list(p.st);
   if(steps.length){
-    h+='<h3>Steps</h3>';
+    h+='<h3 id="sec-steps">Steps</h3>';
     if(cookId){
       h+='<p class="meta">Check off steps as you cook. Progress stays on this phone.'+(x*vscale!==1?' Steps use the base amounts (1x) - adjust as you cook.':'')+'</p><div class="cooklist publiccook">'+steps.map(function(t,idx){
         var done=isStepDone(cookId,idx);
@@ -1956,6 +2055,7 @@ function viewSharedData(p,cookId){
     }
   }
   if(note)h+='<h3>Note</h3><p>'+linkRecipeRefs(esc(note),cookId)+'</p>';
+  h+=relHTML;
   h+='<div class="sharedfoot">Shared from Hivner Meals - a read-only copy</div></div>';
   return h;
 }
@@ -1999,6 +2099,7 @@ function render(keepScroll){
   var cu=canonicalFor(hash);
   if(cu){try{history.replaceState(null,'',cu);}catch(e){}}
   setSyncUI();
+  setupSecNav();
   if(keepScroll){
     window.scrollTo(0,y);
     requestAnimationFrame(function(){window.scrollTo(0,y);});
