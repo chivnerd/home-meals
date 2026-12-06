@@ -25,7 +25,7 @@
 <meta name="twitter:title" content="Hivner Meals - the family recipe book">
 <meta name="twitter:description" content="The Hivner family cookbook: shared recipes, a shopping list, and cook-with-what-you-have search, synced across the family.">
 <meta name="twitter:image" content="https://hivner-meals.chivner.com/3-home-meals-og.png?v=27">
-<!-- v4.18 - recipe pages get a sticky section nav with anchor links (ingredients, steps, reviews & notes, related recipes): a left rail on wide screens, a swipeable chip bar on phones; plus a swipeable related-recipes rail below the recipe, matched on shared meal tags and ingredients, computed on-device, no library | v4.17 - cross-recipe references (an ingredient, step or note naming another recipe in the book, like the Paleo hoisin in the hoisin garlic noodles) render as links to that recipe, family and public views; recipe paths get real per-recipe pages with og:title/og:description/og:image and a meta description so shared links unfurl | v4.16 - calls to action (Shopping list, Copy recipe, Copy link) sit directly below the macros, above the ingredients: public recipe pages move them up from the bottom card, and the family view row leads with the same three in the same order and wording (Send as text and Edit follow) | v4.15 - public recipe pages get a quantity stepper (device-only, master recipe unchanged; macros/steps flagged as base 1x while scaled); shopping list picks come from ingredients with a per-ingredient check that syncs for signed-in family like the shared list and stays device-local for visitors, step-text adds removed; copy the whole shopping list as text | v4.14 - link previews: Open Graph and Twitter card metadata with a 1200x630 preview image on the custom domain, no functional change | v4.13 - cook with what you have: search the book from the home view by ingredient, recipe name, or meal tag; nudge chips show the ways to search; ingredient hits rank by what you typed and show what each recipe still needs, pantry staples do not count as missing | v4.12 - retired family links get a clear "link was retired" state and a paste-to-connect box on the home view, so the base URL and the old key no longer strand a phone in local-only mode | v4.11 - flexible recipe scaling: - / + stepper in quarter steps (0.25x to 4x), fraction glyphs to the eighth, sub-1 quantities stay singular | v4.10 - edge fades on the filter chip swiper | v4.9 - declutter home header: tagline hidden, filters single swipeable row, slimmer add button | v4.8 - Sunday Cookbook reskin: Fraunces/Newsreader type, editorial hairlines, oxblood/olive palette; CSS + fonts only, zero functional change | v4.7 - seed-on-error guard: only seed the blob on a confirmed empty 200 (transient Supabase errors no longer clobber the book); background sync renders defer while a field has typed input; household slug rotated | v4.6 - fix sync clobbering: pushes only send locally-changed keys, pulls never wipe unsent local changes -->
+<!-- v4.19 - home listing goes e-commerce style on wide screens: category tags and the Try nudges move to a sticky left sidebar next to the recipes, phones keep the swipeable chip rows | v4.18 - recipe pages get a sticky section nav with anchor links (ingredients, steps, reviews & notes, related recipes): a left rail on wide screens, a swipeable chip bar on phones; plus a swipeable related-recipes rail below the recipe, matched on shared meal tags and ingredients, computed on-device, no library | v4.17 - cross-recipe references (an ingredient, step or note naming another recipe in the book, like the Paleo hoisin in the hoisin garlic noodles) render as links to that recipe, family and public views; recipe paths get real per-recipe pages with og:title/og:description/og:image and a meta description so shared links unfurl | v4.16 - calls to action (Shopping list, Copy recipe, Copy link) sit directly below the macros, above the ingredients: public recipe pages move them up from the bottom card, and the family view row leads with the same three in the same order and wording (Send as text and Edit follow) | v4.15 - public recipe pages get a quantity stepper (device-only, master recipe unchanged; macros/steps flagged as base 1x while scaled); shopping list picks come from ingredients with a per-ingredient check that syncs for signed-in family like the shared list and stays device-local for visitors, step-text adds removed; copy the whole shopping list as text | v4.14 - link previews: Open Graph and Twitter card metadata with a 1200x630 preview image on the custom domain, no functional change | v4.13 - cook with what you have: search the book from the home view by ingredient, recipe name, or meal tag; nudge chips show the ways to search; ingredient hits rank by what you typed and show what each recipe still needs, pantry staples do not count as missing | v4.12 - retired family links get a clear "link was retired" state and a paste-to-connect box on the home view, so the base URL and the old key no longer strand a phone in local-only mode | v4.11 - flexible recipe scaling: - / + stepper in quarter steps (0.25x to 4x), fraction glyphs to the eighth, sub-1 quantities stay singular | v4.10 - edge fades on the filter chip swiper | v4.9 - declutter home header: tagline hidden, filters single swipeable row, slimmer add button | v4.8 - Sunday Cookbook reskin: Fraunces/Newsreader type, editorial hairlines, oxblood/olive palette; CSS + fonts only, zero functional change | v4.7 - seed-on-error guard: only seed the blob on a confirmed empty 200 (transient Supabase errors no longer clobber the book); background sync renders defer while a field has typed input; household slug rotated | v4.6 - fix sync clobbering: pushes only send locally-changed keys, pulls never wipe unsent local changes -->
 <style>
   *{box-sizing:border-box}
   body{font-family:"Newsreader",Georgia,"Times New Roman",serif;background:#F7F2E9;color:#221C14;line-height:1.5;margin:0;padding:0 0 48px;-webkit-font-smoothing:antialiased}
@@ -184,6 +184,15 @@
   @media (min-width:1120px){
     .secnav{position:fixed;left:calc(50% - 490px);top:110px;width:150px;flex-direction:column;gap:10px;overflow:visible;margin:0;padding:0;background:none;border-bottom:none;-webkit-mask-image:none;mask-image:none}
     h3[id]{scroll-margin-top:70px}
+  }
+  .facetside{display:none}
+  @media (min-width:1120px){
+    .facetinline{display:none}
+    .facetside{display:block;position:fixed;left:calc(50% - 520px);top:110px;width:180px;max-height:calc(100vh - 140px);overflow-y:auto}
+    .facetgroup{margin-bottom:24px}
+    .facetlbl{font-family:"Fraunces",Georgia,serif;font-size:19px;font-weight:600;letter-spacing:-.01em;color:#221C14;margin:0 0 8px;padding-bottom:6px;border-bottom:1px solid #DCD3C2}
+    .facetcol{display:flex;flex-direction:column;align-items:flex-start;gap:0}
+    .facetcol .tagchip{white-space:normal;text-align:left;font-size:12px}
   }
 </style>
 
@@ -1426,13 +1435,18 @@ function viewList(){
   var h='<p class="sub">The family recipe book. '+recipesState.length+' recipe'+(recipesState.length===1?'':'s')+' and counting.</p>';
   var bkTags=allTags();
   if(tagFilter&&bkTags.indexOf(tagFilter)<0)tagFilter=null;
+  var tagBtns='';
   if(bkTags.length){
-    h+='<div class="tagfilter"><button class="tagchip'+(tagFilter?'':' on')+'" onclick="setTagFilter(null)">All</button>'+
-      bkTags.map(function(t){return '<button class="tagchip'+(tagFilter===t?' on':'')+'" onclick="setTagFilter(\''+escAttr(t)+'\')">'+esc(t)+'</button>';}).join('')+'</div>';
+    tagBtns='<button class="tagchip'+(tagFilter?'':' on')+'" onclick="setTagFilter(null)">All</button>'+
+      bkTags.map(function(t){return '<button class="tagchip'+(tagFilter===t?' on':'')+'" onclick="setTagFilter(\''+escAttr(t)+'\')">'+esc(t)+'</button>';}).join('');
   }
+  var tryBtns=cookNudges().map(function(n){return '<button class="tagchip" onclick="setCookQuery(\''+escAttr(n)+'\')">'+esc(n)+'</button>';}).join('');
+  if(tagBtns)h+='<div class="facetinline"><div class="tagfilter">'+tagBtns+'</div></div>';
   h+='<div class="cooksearch"><input id="cook-q" placeholder="What\'s in the fridge? e.g. ground beef, broccoli" value="'+escAttr(cookQuery||'')+'" autocomplete="off" oninput="cookInput(this)"><button class="cookclear" id="cook-clear" onclick="clearCook()" style="display:'+(cookQuery&&cookQuery.trim()?'block':'none')+'">Clear</button></div>'+
-  '<div class="cooknudges"><span class="lbl">Try</span>'+cookNudges().map(function(n){return '<button class="tagchip" onclick="setCookQuery(\''+escAttr(n)+'\')">'+esc(n)+'</button>';}).join('')+'</div>'+
-  '<div id="cookres"></div>';
+  '<div class="facetinline"><div class="cooknudges"><span class="lbl">Try</span>'+tryBtns+'</div></div>'+
+  '<div id="cookres"></div>'+
+  '<div class="facetside">'+(tagBtns?'<div class="facetgroup"><div class="facetlbl">Categories</div><div class="facetcol">'+tagBtns+'</div></div>':'')+
+  '<div class="facetgroup"><div class="facetlbl">Try</div><div class="facetcol">'+tryBtns+'</div></div></div>';
   var d=addDraft||{};
   var dIngs=(d.ingredients||[]).map(function(l){return typeof l==='string'?l:ingText(l,1);}).join('\n');
   var dSteps=(d.steps||[]).join('\n');
